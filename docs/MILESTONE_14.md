@@ -1,4 +1,4 @@
-# Milestone 14 — Developer API (API keys + /api/v1)
+# Milestone 14 — Developer API (API keys + /api/v1 + webhooks)
 
 Espace client > **Développeurs (API)**: a user creates API keys and an
 integration (e-commerce site, ERP…) uses them on a versioned public API.
@@ -77,10 +77,61 @@ Writes go through the existing SalesService / TradeService / InvoicingService:
 same reservation, numbering, legal checks as the app. The full reference with
 examples is in the Développeurs tab itself.
 
+## Webhooks
+
+Espace client > Développeurs > **Webhooks**: Stockily POSTs to the customer's
+server when something changes, instead of the integration polling `/v1`.
+
+- **Events**: `order.created`, `order.updated`, `order.deleted`,
+  `delivery.created`, `delivery.cancelled`, `invoice.created`,
+  `invoice.finalized`, `invoice.updated` (`webhooks/webhook-events.ts`).
+- **Source**: `AuditInterceptor` now emits `audit.recorded` (in-process
+  EventEmitter, never awaited) for every audited mutation, from the app or the
+  API. `WebhooksService.plan()` maps actions to events (e.g. a delivery also
+  produces `order.updated` for its order; invoicing delivery notes produces
+  `invoice.created` + `invoice.finalized` + `order.updated`). Mutations that never
+  go through an audited HTTP route (desktop sync replays) produce no event.
+- **Payload** `{ id: "evt_…", type, createdAt, organizationId, data }`, where
+  `data` is exactly what `GET /v1/orders/:id` (or deliveries/invoices) would return
+  **to the endpoint's owner at that moment**: the owner must be active, the org
+  must have the module, the owner's role must grant the read action, and the
+  object must be on a site they can see. Otherwise that endpoint gets nothing
+  (tested with a stock-only sub-user and with another org).
+- **Signature**: `Stockily-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, t + "." + raw body)>`,
+  plus `Stockily-Event`, `Stockily-Delivery`, `User-Agent: Stockily-Webhooks/1.0`.
+  Node and PHP verification snippets are in the tab. The secret (`whsec_…`, 256 bits)
+  is shown once, at creation or rotation (both need the password). It is stored
+  **AES-256-GCM encrypted**, not hashed, because it must be readable to sign. Key:
+  `WEBHOOK_ENCRYPTION_KEY`, or one derived from `JWT_SECRET`. **Changing either
+  makes existing secrets undecryptable**: endpoints must then rotate.
+- **Delivery**: at-least-once (receivers dedupe on `id`), first attempt immediately,
+  then a 5 s in-process worker retries after 1 min, 5 min, 30 min, 2 h, 6 h, 12 h and
+  24 h (8 attempts). A lease on the row stops the worker and an immediate send from
+  both sending. After **10 deliveries in a row fail for good**, the endpoint is
+  disabled, its pending deliveries are cancelled and the owner is emailed. The
+  history (last 50, with payloads) is in the tab and can be re-sent by hand.
+  Deliveries are purged after 30 days. "Tester" sends a `ping`, which is never retried.
+- **SSRF** (`webhooks/webhook-net.ts`): https only, no credentials or fragment in
+  the URL, port 443/8443/≥1024, no `localhost`/`.local`/`.internal`/single-label
+  hosts. Literal IPs and **every DNS answer** must be public unicast: loopback,
+  RFC 1918, CGNAT, link-local (cloud metadata), multicast, reserved, documentation,
+  ULA, IPv4-mapped/NAT64/6to4/Teredo ranges are all refused. The DNS check runs
+  inside the socket's own `lookup`, so the checked address is the one connected to
+  (no DNS-rebinding window). Redirects are never followed, the timeout is 10 s,
+  and at most 4 KB of the response is read. `WEBHOOK_ALLOW_PRIVATE_TARGETS=1` lifts
+  this for local tests only and is ignored when `NODE_ENV=production`.
+- Max **5 endpoints per user** (advisory lock), creation throttled 5/min/IP, JWT
+  only (an API key can't manage webhooks), owner-only management (404 otherwise).
+  `webhook_endpoints` and `webhook_deliveries` are RLS deny-all and excluded from
+  device snapshots.
+- Single-instance design: with several API instances, the worker would still be
+  correct (the lease), but the in-memory rate limiters would not.
+
 ## Deploy
 
-1. Migration `20261206120000_developer_api_keys` on the **4 databases** (already
-   applied to `stockily_test`, `stockily_invoicing_test`, `stockily_invoicing_dev`).
+1. Migrations `20261206120000_developer_api_keys` and `20261206150000_webhooks`
+   on the **4 databases** (`stockily`, `stockily_test`, `stockily_invoicing_test`,
+   `stockily_invoicing_dev`).
 2. Rebuild `api` and `web`.
 
 ## Verified
@@ -93,15 +144,26 @@ examples is in the Développeurs tab itself.
   owner kills the key, module entitlement (402), cross-org 404s, full flow
   order → partial/total delivery → invoice + PDFs, idempotent replay/422,
   audit with key id, per-key rate limit.
-- API: 22 suites / 182 tests green. Pre-existing, unchanged: web `app.spec`
+- `webhooks.e2e.spec` (12) + `webhook-net.spec` (4): password, URL and event
+  validation, secret once and encrypted at rest, rotation, 5-endpoint limit,
+  cross-org 404s, signed ping, order → delivery → invoice events with the `/v1`
+  data, app-side deletion announced, subscription filter, disabled endpoint, retry
+  with backoff then success (same event id), auto-disable after 10 failures,
+  stock-only sub-user and another org receive nothing, SSRF rules with the
+  test flag off (including `127.1`, `0x7f000001`, `[::ffff:7f00:1]`, metadata IP).
+- API: 24 suites / 198 tests green. Pre-existing, unchanged: web `app.spec`
   home-page heading test, 4 web ESLint rule-definition errors, 1 API lint error
   in `mail.templates.ts` (`money`), the e2e-spec `import()` typecheck quirk.
+- Chromium (desktop 1360 + phone 390) on a local build, webhooks: create (wrong
+  password refused), secret once, test OK and failing (HTTP 500 shown), deliveries
+  with payload and re-send, edit events, disable, rotate secret, delete, docs, no
+  overflow on the phone.
 - Chromium (desktop 1360 + phone 390) on a local build: create key (wrong
   password refused), secret shown once, list, revoke with confirmation,
   docs, no horizontal overflow; curl with the created keys.
 
 ## Not done (next steps)
 
-- Webhooks (order status changes) — needs signing, retries and SSRF protection.
+- Stock/product webhooks (stock level changes), and events for desktop-synced mutations.
 - Stock writes (movements) and payments over the API.
 - A multi-instance deployment would need Redis for the rate limiters.

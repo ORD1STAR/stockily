@@ -1486,3 +1486,56 @@ export const developerApi = {
     authedRequest<ApiKeyView>(`/developer/keys/${encodeURIComponent(id)}`, token, { method: 'PATCH', body: JSON.stringify(data) }),
   revoke: (token: string, id: string) => authedRequest<{ ok: true }>(`/developer/keys/${encodeURIComponent(id)}`, token, { method: 'DELETE' }),
 };
+
+export interface WebhookEndpointView {
+  id: string;
+  url: string;
+  description: string | null;
+  events: string[];
+  /** "whsec_…wxyz": the signing secret itself is shown once only. */
+  secretHint: string;
+  enabled: boolean;
+  disabledReason: string | null;
+  consecutiveFailures: number;
+  createdAt: string;
+  lastDelivery?: { status: string; createdAt: string; lastStatusCode: number | null } | null;
+}
+
+export interface WebhookDeliveryView {
+  id: string;
+  eventId: string;
+  eventType: string;
+  status: 'pending' | 'success' | 'failed' | 'cancelled';
+  attempts: number;
+  nextAttemptAt: string | null;
+  lastStatusCode: number | null;
+  lastError: string | null;
+  lastAttemptAt: string | null;
+  deliveredAt: string | null;
+  createdAt: string;
+  payload?: unknown;
+}
+
+export interface WebhooksOverview {
+  maxEndpoints: number;
+  events: { key: string; group: string; label: string; allowed: boolean }[];
+  endpoints: WebhookEndpointView[];
+}
+
+export const webhooksApi = {
+  overview: (token: string) => authedRequest<WebhooksOverview>('/developer/webhooks', token),
+  create: (token: string, data: { url: string; description?: string; events: string[]; password: string }) =>
+    authedRequest<{ endpoint: WebhookEndpointView; secret: string }>('/developer/webhooks', token, { method: 'POST', body: JSON.stringify(data) }),
+  update: (token: string, id: string, data: { url?: string; description?: string; events?: string[]; enabled?: boolean }) =>
+    authedRequest<WebhookEndpointView>(`/developer/webhooks/${encodeURIComponent(id)}`, token, { method: 'PATCH', body: JSON.stringify(data) }),
+  remove: (token: string, id: string) => authedRequest<{ ok: true }>(`/developer/webhooks/${encodeURIComponent(id)}`, token, { method: 'DELETE' }),
+  rotate: (token: string, id: string, password: string) =>
+    authedRequest<{ endpoint: WebhookEndpointView; secret: string }>(`/developer/webhooks/${encodeURIComponent(id)}/rotate-secret`, token, {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+  test: (token: string, id: string) => authedRequest<WebhookDeliveryView>(`/developer/webhooks/${encodeURIComponent(id)}/test`, token, { method: 'POST' }),
+  deliveries: (token: string, id: string) => authedRequest<WebhookDeliveryView[]>(`/developer/webhooks/${encodeURIComponent(id)}/deliveries`, token),
+  retry: (token: string, deliveryId: string) =>
+    authedRequest<WebhookDeliveryView>(`/developer/webhooks/deliveries/${encodeURIComponent(deliveryId)}/retry`, token, { method: 'POST' }),
+};

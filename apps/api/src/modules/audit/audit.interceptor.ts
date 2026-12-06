@@ -1,4 +1,5 @@
-import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
+import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Reflector } from '@nestjs/core';
 import { Prisma } from '@prisma/client';
 import { Observable, tap } from 'rxjs';
@@ -15,6 +16,16 @@ interface AuditableResult {
   user?: { id: string };
   id?: string;
   orgId?: string;
+}
+
+export const AUDIT_RECORDED_EVENT = 'audit.recorded';
+export interface AuditRecordedEvent {
+  orgId: string;
+  action: string;
+  /** Id read from the handler's result (the created/changed entity). */
+  entityId: string;
+  /** The route's `:id` parameter, when it has one. */
+  paramsId?: string;
 }
 
 const SENSITIVE_KEY_PATTERN = /password|token|secret/i;
@@ -47,6 +58,7 @@ export class AuditInterceptor implements NestInterceptor {
   constructor(
     private readonly reflector: Reflector,
     private readonly prisma: PrismaService,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -98,6 +110,20 @@ export class AuditInterceptor implements NestInterceptor {
           // Logged loudly so a silent gap in the trail is at least visible
           // in server logs, not silently swallowed.
           .catch((err) => this.logger.error(`Failed to write audit log for ${meta.action}`, err));
+
+        // Every audited mutation is also announced in-process: the developer
+        // webhooks turn the relevant ones into outbound events. Never awaited,
+        // never able to fail the request.
+        try {
+          this.events?.emit(AUDIT_RECORDED_EVENT, {
+            orgId,
+            action: meta.action,
+            entityId,
+            paramsId: typeof req.params?.id === 'string' ? req.params.id : undefined,
+          } satisfies AuditRecordedEvent);
+        } catch (err) {
+          this.logger.error(`audit.recorded listener failed for ${meta.action}`, err as Error);
+        }
       }),
     );
   }

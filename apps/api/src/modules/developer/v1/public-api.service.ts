@@ -109,7 +109,7 @@ export class PublicApiService {
     return access === 'all' ? {} : { siteId: { in: access } };
   }
 
-  private async assertSiteVisible(c: Caller, siteId: string, what: string, id: string) {
+  async assertSiteVisible(c: Caller, siteId: string, what: string, id: string) {
     const access = await this.siteAccess.getAccessibleSiteIds(c.userId, c.orgId);
     if (access !== 'all' && !access.includes(siteId)) throw new NotFoundException(`${what} inconnu(e) : ${id}`);
   }

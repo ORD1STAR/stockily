@@ -376,7 +376,134 @@
   margin: 0 0 8px;
 }
 
+
+/* webhooks */
+.dev-wh-intro {
+  margin: -4px 0 12px;
+}
+.dev-wh-url {
+  font-weight: 600;
+  word-break: break-all;
+}
+.dev-wh-desc {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+.dev-wh-warn {
+  color: var(--warning);
+  font-size: 0.8rem;
+}
+.dev-wh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+  max-width: 330px;
+  flex-shrink: 0;
+}
+.dev-wh-actions .btn-secondary {
+  min-height: 32px !important;
+  font-size: 0.8rem !important;
+  padding: 0 10px !important;
+}
+.dev-wh-actions .dev-wh-danger {
+  color: var(--danger);
+}
+.dev-wh-docs {
+  margin-top: 14px;
+  border-top: 1px solid var(--gray-100);
+  padding-top: 12px;
+}
+.dev-wh-docs summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.88rem;
+  margin-bottom: 8px;
+}
+.dev-wh-docs .dev-switch {
+  margin-top: 12px;
+}
+.dev-wh-deliveries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dev-wh-deliveries li {
+  border-bottom: 1px solid var(--gray-100);
+}
+.dev-wh-delivery-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dev-wh-delivery-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 10px minmax(120px, 160px) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 2px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-size: 0.84rem;
+  color: inherit;
+  cursor: pointer;
+}
+.dev-wh-delivery-main:hover {
+  background: var(--surface-hover);
+}
+.dev-wh-when {
+  color: var(--text-muted);
+}
+.dev-wh-result {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.dev-wh-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gray-300, #c4c3cc);
+}
+.dev-wh-dot.is-success {
+  background: var(--success);
+}
+.dev-wh-dot.is-failed {
+  background: var(--danger);
+}
+.dev-wh-dot.is-pending {
+  background: var(--warning);
+}
+.dev-wh-detail {
+  padding: 0 2px 10px 22px;
+  font-size: 0.82rem;
+}
+.dev-wh-detail p {
+  margin: 0 0 6px;
+}
+.dev-wh-detail .dev-code {
+  max-height: 260px;
+  overflow: auto;
+}
+
 @media (max-width: 800px) {
+  .dev-wh-actions {
+    max-width: none;
+    justify-content: flex-start;
+  }
+  .dev-wh-delivery-main {
+    grid-template-columns: 10px 1fr auto;
+  }
+  .dev-wh-delivery-main .dev-wh-when {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
   .dev-key {
     flex-direction: column;
   }

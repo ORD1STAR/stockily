@@ -164,3 +164,26 @@ export function apiKeyCreatedMail(p: { keyName: string; display: string; scopes:
     ),
   };
 }
+
+export function webhookDisabledMail(p: { url: string; failures: number }): MailContent {
+  const url = `${appUrl()}/compte?tab=developers`;
+  return {
+    subject: 'Un webhook Stockily a été désactivé',
+    text: [
+      'Bonjour,',
+      '',
+      `Votre webhook ${p.url} n’a pas pu recevoir ${p.failures} événements de suite malgré les nouvelles tentatives. Il a été désactivé.`,
+      'Corrigez le serveur qui reçoit les événements, puis réactivez le webhook :',
+      url,
+      '',
+      'L’équipe Stockily',
+    ].join('\n'),
+    html: layout(
+      'Webhook désactivé',
+      `<p>Bonjour,</p>
+<p>Votre webhook <code>${esc(p.url)}</code> n’a pas pu recevoir <b>${p.failures}</b> événements de suite malgré les nouvelles tentatives. Il a été désactivé.</p>
+<p>Corrigez le serveur qui reçoit les événements, puis réactivez le webhook.</p>`,
+      { label: 'Gérer mes webhooks', url },
+    ),
+  };
+}

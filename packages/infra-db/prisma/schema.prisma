@@ -68,6 +68,7 @@ model Organization {
   users         User[]
   roles         Role[]
   apiKeys       ApiKey[]
+  webhookEndpoints WebhookEndpoint[]
   entitlements  OrganizationModuleEntitlement[]
   products      Product[]
   productCategories ProductCategory[]
@@ -203,6 +204,7 @@ model User {
   refreshTokens  RefreshToken[]
   authChallenges AuthChallenge[]
   apiKeys        ApiKey[]
+  webhookEndpoints WebhookEndpoint[]
 
   @@index([orgId])
   @@map("users")
@@ -1564,4 +1566,55 @@ model ApiIdempotencyKey {
   @@unique([apiKeyId, key])
   @@index([createdAt])
   @@map("api_idempotency_keys")
+}
+
+// Developer webhooks: HTTPS endpoints that receive signed events (order,
+// delivery, invoice changes). Owned by a user like API keys: an event is only
+// sent if the owner can still read that data. The signing secret is stored
+// encrypted (AES-256-GCM) because it must be reused to sign. Platform table,
+// RLS deny-all.
+model WebhookEndpoint {
+  id                 String    @id @default(uuid())
+  orgId              String
+  userId             String
+  url                String
+  description        String?
+  events             String[]
+  secretEnc          String
+  secretLastFour     String
+  enabled            Boolean   @default(true)
+  disabledReason     String?
+  // Deliveries that exhausted their retries in a row; reset by a success.
+  consecutiveFailures Int      @default(0)
+  createdAt          DateTime  @default(now())
+
+  organization Organization      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries   WebhookDelivery[]
+
+  @@index([orgId])
+  @@index([userId])
+  @@map("webhook_endpoints")
+}
+
+model WebhookDelivery {
+  id             String    @id @default(uuid())
+  endpointId     String
+  eventId        String
+  eventType      String
+  payload        Json
+  status         String    @default("pending") // pending | success | failed | cancelled
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime  @default(now())
+  lastStatusCode Int?
+  lastError      String?
+  lastAttemptAt  DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([endpointId, createdAt])
+  @@map("webhook_deliveries")
 }

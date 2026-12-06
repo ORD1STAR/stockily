@@ -21,6 +21,8 @@ const EXCLUDED = new Set([
   // Developer API keys are server-only credentials: never on a device.
   'ApiKey',
   'ApiIdempotencyKey',
+  'WebhookEndpoint',
+  'WebhookDelivery',
 ]);
 
 export interface SnapshotModel {

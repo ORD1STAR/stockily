@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth-context';
 import { useConfirm } from '../lib/ConfirmDialog';
 import { Icon } from '../lib/Icon';
 import { toast } from '../lib/toast';
+import { WebhooksCard } from './WebhooksCard';
 import './DeveloperTab.css';
 
 // Espace client > Développeurs: API keys (max 5 per user, all or specific
@@ -85,7 +86,7 @@ export function DeveloperTab() {
       <div className="acct-panel-head">
         <div>
           <h2>Développeurs</h2>
-          <p>Connectez Stockily à votre site e-commerce, votre ERP ou vos outils : lisez vos produits et stocks, créez et suivez des commandes, livrez et facturez par API.</p>
+          <p>Connectez Stockily à votre site e-commerce, votre ERP ou vos outils : lisez vos produits et stocks, créez et suivez des commandes, livrez et facturez par API, et recevez les changements en direct par webhook.</p>
         </div>
       </div>
 
@@ -174,6 +175,8 @@ export function DeveloperTab() {
           votre compte est désactivé. Gardez-la côté serveur (jamais dans une page web ou une application mobile publiée).
         </p>
       </section>
+
+      <WebhooksCard />
 
       {data && <ApiDocs rateLimit={data.rateLimit} />}
 

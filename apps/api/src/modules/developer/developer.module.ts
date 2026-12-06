@@ -12,6 +12,8 @@ import { DeveloperKeysController } from './developer.controller';
 import { IdempotencyInterceptor } from './idempotency.interceptor';
 import { PublicApiController } from './v1/public-api.controller';
 import { PublicApiService } from './v1/public-api.service';
+import { WebhooksController } from './webhooks/webhooks.controller';
+import { WebhooksService } from './webhooks/webhooks.service';
 
 // Developer API: key management (Espace client > Développeurs) and the
 // public, versioned API under /api/v1. Server-only (like Billing/Admin,
@@ -19,8 +21,8 @@ import { PublicApiService } from './v1/public-api.service';
 // never loaded on a desktop device.
 @Module({
   imports: [AdminModule, TenancyModule, AuditModule, SalesModule, TradeModule, InvoicingModule],
-  controllers: [DeveloperKeysController, PublicApiController],
-  providers: [ApiKeysService, ApiKeyGuard, IdempotencyInterceptor, PublicApiService],
+  controllers: [DeveloperKeysController, WebhooksController, PublicApiController],
+  providers: [ApiKeysService, ApiKeyGuard, IdempotencyInterceptor, PublicApiService, WebhooksService],
 })
 export class DeveloperModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
