@@ -1433,3 +1433,56 @@ export const accountApi = {
   changePassword: (token: string, currentPassword: string, newPassword: string) =>
     authedRequest<{ ok: true }>('/account/password', token, { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }),
 };
+
+// ───────────────────────── Developer API keys (Espace client > Développeurs) ─────────────────────────
+
+/** Public base URL of the developer API (shown in the docs and examples). */
+export const DEVELOPER_API_BASE = (() => {
+  const base = API_BASE.startsWith('http') ? API_BASE : `${window.location.origin}${API_BASE}`;
+  return `${base.replace(/\/$/, '')}/v1`;
+})();
+
+export interface ApiKeyView {
+  id: string;
+  name: string;
+  /** Masked key: "stk_live_AbCdEf…wxyz". */
+  display: string;
+  scopes: string[];
+  allowedIps: string[];
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  lastUsedIp: string | null;
+  createdAt: string;
+  revokedAt: string | null;
+  status: 'active' | 'expired' | 'revoked';
+  owner?: { id: string; name: string };
+}
+
+export interface ApiScopeView {
+  key: string;
+  label: string;
+  group: string;
+  /** The user's roles grant what this scope maps to (otherwise the key is refused for it). */
+  allowedByRole: boolean;
+}
+
+export interface DeveloperOverview {
+  maxKeys: number;
+  activeKeys: number;
+  canManageOrgKeys: boolean;
+  rateLimit: { requests: number; perSeconds: number };
+  scopes: ApiScopeView[];
+  keys: ApiKeyView[];
+}
+
+export const developerApi = {
+  overview: (token: string) => authedRequest<DeveloperOverview>('/developer/keys', token),
+  orgKeys: (token: string) => authedRequest<ApiKeyView[]>('/developer/keys/organization', token),
+  create: (
+    token: string,
+    data: { name: string; scopes: string[]; expiresInDays: number | null; allowedIps: string[]; password: string },
+  ) => authedRequest<{ key: ApiKeyView; secret: string }>('/developer/keys', token, { method: 'POST', body: JSON.stringify(data) }),
+  update: (token: string, id: string, data: { name?: string; allowedIps?: string[] }) =>
+    authedRequest<ApiKeyView>(`/developer/keys/${encodeURIComponent(id)}`, token, { method: 'PATCH', body: JSON.stringify(data) }),
+  revoke: (token: string, id: string) => authedRequest<{ ok: true }>(`/developer/keys/${encodeURIComponent(id)}`, token, { method: 'DELETE' }),
+};

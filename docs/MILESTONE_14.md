@@ -1,0 +1,107 @@
+# Milestone 14 — Developer API (API keys + /api/v1)
+
+Espace client > **Développeurs (API)**: a user creates API keys and an
+integration (e-commerce site, ERP…) uses them on a versioned public API.
+
+## Keys
+
+- Format `stk_live_` + 40 base62 chars (CSPRNG) + 6-char checksum. The checksum
+  rejects typos/made-up keys without touching the DB.
+- Only **SHA-256(key)** is stored (`api_keys.keyHash`, unique). The secret is
+  returned once by `POST /developer/keys` (`Cache-Control: no-store`) and is
+  never retrievable. A fast hash is correct here: the secret is uniformly random
+  (≈238 bits), unlike a password.
+- **Max 5 active keys per user** (not revoked, not expired), enforced in a
+  transaction under a per-user advisory lock (no race).
+- Creating a key requires the **account password** (step-up), is throttled
+  5/min/IP and sends an email notice to the owner (never containing the key).
+- Options: scopes (`*` = all, or a subset), expiry (7/30/90/180/365 days or
+  never; UI default 90), IP/CIDR allowlist (IPv4/IPv6, `/0` refused).
+- Revocation is immediate (no auth cache). An org admin
+  (`members.user.manage`) sees every key of the org and can revoke any of them.
+- `api_keys` and `api_idempotency_keys` are **RLS deny-all** (the app role sees
+  zero rows, tested); only the superuser client (`AdminPrismaService`) uses
+  them, always scoped by the JWT's org/user. Excluded from device snapshots.
+  The module is server-only (not loaded on the desktop app).
+
+## Authorization (every /v1 request)
+
+`ApiKeyMiddleware` → `ApiKeyGuard` → `ModuleEntitlementGuard` → `PermissionGuard` → `SiteScopeGuard`.
+
+1. Key valid, not revoked/expired, owner still active and in the same org, IP allowed.
+2. Key has the route's **scope** (`@ApiScope`; a route without it fails closed).
+3. The org has the module.
+4. The **owner's current role** grants the action, on that site. A key can never
+   do more than its owner can do in the app right now.
+5. Rows of sites the owner can't see are answered 404, like unknown ids.
+
+A session JWT is refused on `/v1`, and an API key is refused everywhere else.
+
+Scopes: `sites:read`, `products:read`, `customers:read`, `customers:write`,
+`orders:read`, `orders:write`, `orders:delete`, `deliveries:write`,
+`invoices:read`, `invoices:write` (`apps/api/src/modules/developer/api-scopes.ts`).
+
+## Other protections
+
+- Rate limit 120 req/min per key (`X-RateLimit-*`, `429` + `Retry-After`); 20
+  failed authentications / 10 min per IP → 429. The global IP throttler is
+  skipped on `/v1` (it would overwrite the headers).
+- `Idempotency-Key` on every POST: same key + same body within 24 h replays the
+  stored response (`Idempotent-Replayed: true`), different body → 422, still
+  running → 409, failed request frees the key.
+- Strict DTOs (unknown fields/query params → 400, bounded sizes, UUID params),
+  dedicated serializers (no internal fields such as average cost or margins),
+  `Cache-Control: no-store`, PDFs as `attachment` with a sanitized file name.
+- Every mutation is audited under the owner with `_via: { apiKeyId, apiKeyPrefix }`.
+- **`trust proxy`** (`loopback, linklocal, uniquelocal`) in `main.ts`: behind the
+  host nginx, `req.ip` used to be the docker gateway for everyone, so per-IP
+  throttles (including the 5/min login limit) were effectively global. It is now
+  the real client; a client can't spoof it by sending its own X-Forwarded-For.
+
+## Endpoints (`/api/v1`)
+
+`GET me`, `GET sites`, `GET categories`, `GET products` (filters: siteId, search,
+ids, sku, barcode, categoryId, type, stockStatus; pagination), `GET products/:id`,
+`GET|POST customers`, `GET customers/:id`, `GET tax-rates`,
+`GET|POST orders` (filters: kind, status, siteId, customerId, number, created
+range; lines by productId **or sku**), `GET orders/:id` (per-line ordered /
+delivered / invoiced / remaining, deliveries, invoices), `POST orders/:id/confirm`,
+`POST orders/:id/cancel`, `DELETE orders/:id`, `GET orders/:id/pdf`,
+`POST orders/:id/deliver` (all remaining or given lines → bon de livraison),
+`GET orders/:id/deliveries`, `GET deliveries/:id`, `GET deliveries/:id/pdf`,
+`POST deliveries/:id/cancel`, `POST orders/:id/invoice` (deliveries → finalized
+invoice, or remaining lines → draft / `finalize: true`), `GET invoices`,
+`GET invoices/:id`, `GET invoices/:id/pdf`.
+
+Writes go through the existing SalesService / TradeService / InvoicingService:
+same reservation, numbering, legal checks as the app. The full reference with
+examples is in the Développeurs tab itself.
+
+## Deploy
+
+1. Migration `20261206120000_developer_api_keys` on the **4 databases** (already
+   applied to `stockily_test`, `stockily_invoicing_test`, `stockily_invoicing_dev`).
+2. Rebuild `api` and `web`.
+
+## Verified
+
+- `developer-api.e2e.spec` (24) + `api-key.util.spec` (3): password step-up,
+  scope/IP/lifetime validation, 5-key limit, secret never listed, hash-only
+  storage, app role reads 0 rows, missing/forged/JWT/revoked/expired keys,
+  key refused on internal API, IP allowlist incl. spoofed X-Forwarded-For,
+  scope enforcement, view-only sub-user with a `*` key can't write, disabled
+  owner kills the key, module entitlement (402), cross-org 404s, full flow
+  order → partial/total delivery → invoice + PDFs, idempotent replay/422,
+  audit with key id, per-key rate limit.
+- API: 22 suites / 182 tests green. Pre-existing, unchanged: web `app.spec`
+  home-page heading test, 4 web ESLint rule-definition errors, 1 API lint error
+  in `mail.templates.ts` (`money`), the e2e-spec `import()` typecheck quirk.
+- Chromium (desktop 1360 + phone 390) on a local build: create key (wrong
+  password refused), secret shown once, list, revoke with confirmation,
+  docs, no horizontal overflow; curl with the created keys.
+
+## Not done (next steps)
+
+- Webhooks (order status changes) — needs signing, retries and SSRF protection.
+- Stock writes (movements) and payments over the API.
+- A multi-instance deployment would need Redis for the rate limiters.

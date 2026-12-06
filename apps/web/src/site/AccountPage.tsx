@@ -20,14 +20,16 @@ import {
 import { Icon, IconName } from '../lib/Icon';
 import { toast } from '../lib/toast';
 import { PricingSection } from './PricingSection';
+import { DeveloperTab } from './DeveloperTab';
 import { SiteLayout, useSuggest } from './SiteLayout';
 
-type Tab = 'overview' | 'modules' | 'buy' | 'payments' | 'profile';
+type Tab = 'overview' | 'modules' | 'buy' | 'payments' | 'developers' | 'profile';
 const TABS: { key: Tab; label: string; icon: IconName }[] = [
   { key: 'overview', label: 'Vue d’ensemble', icon: 'home' },
   { key: 'modules', label: 'Mes modules', icon: 'grid' },
   { key: 'buy', label: 'Acheter des modules', icon: 'cart' },
   { key: 'payments', label: 'Paiements & factures', icon: 'receipt' },
+  { key: 'developers', label: 'Développeurs (API)', icon: 'code' },
   { key: 'profile', label: 'Mon compte', icon: 'settings' },
 ];
 
@@ -168,6 +170,8 @@ export function AccountPage() {
             {error && <div className="error-banner">{error}</div>}
             {tab === 'profile' ? (
               <ProfileTab />
+            ) : tab === 'developers' ? (
+              <DeveloperTab />
             ) : !overview ? (
               !error && (
                 <div className="page-loader" style={{ minHeight: 300 }}>
