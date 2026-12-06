@@ -1,9 +1,10 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import { ApiError, WebhookDeliveryView, WebhookEndpointView, webhooksApi, WebhooksOverview } from '../lib/api';
+import { ApiError, DeveloperDocs, WebhookDeliveryView, WebhookEndpointView, webhooksApi, WebhooksOverview } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { useConfirm } from '../lib/ConfirmDialog';
 import { Icon } from '../lib/Icon';
 import { toast } from '../lib/toast';
+import { DownloadDocsButton, RichText } from './DeveloperDocsParts';
 
 // Espace client > Développeurs > Webhooks: Stockily calls the customer's
 // server when an order, delivery or invoice changes. Max 5 per user; the
@@ -18,7 +19,7 @@ function errorText(err: unknown, fallback: string) {
   return err instanceof ApiError ? err.message : fallback;
 }
 
-export function WebhooksCard() {
+export function WebhooksCard({ docs }: { docs: DeveloperDocs['webhooks'] | null }) {
   const { accessToken } = useAuth();
   const confirm = useConfirm();
   const [data, setData] = useState<WebhooksOverview | null>(null);
@@ -181,7 +182,7 @@ export function WebhooksCard() {
         </ul>
       )}
 
-      <WebhookDocs />
+      {docs && <WebhookDocs docs={docs} />}
 
       {editing && data && (
         <WebhookModal
@@ -521,79 +522,33 @@ function DeliveriesModal({ endpoint, onClose }: { endpoint: WebhookEndpointView;
   );
 }
 
-const VERIFY_NODE = `// Node.js / Express : vérifier la signature AVANT de traiter l'événement
-import crypto from 'node:crypto';
-
-app.post('/webhooks/stockily', express.raw({ type: 'application/json' }), (req, res) => {
-  const header = req.get('Stockily-Signature') ?? '';         // "t=1733490000,v1=5f2b…"
-  const { t, v1 } = Object.fromEntries(header.split(',').map((p) => p.split('=')));
-  const expected = crypto.createHmac('sha256', process.env.STOCKILY_WEBHOOK_SECRET)
-    .update(\`\${t}.\${req.body}\`).digest('hex');
-  const ok = v1 && v1.length === expected.length
-    && crypto.timingSafeEqual(Buffer.from(v1), Buffer.from(expected))
-    && Math.abs(Date.now() / 1000 - Number(t)) < 300;          // refuse les rejeux > 5 min
-  if (!ok) return res.status(400).end();
-
-  const event = JSON.parse(req.body);   // { id, type, createdAt, organizationId, data }
-  // event.id est unique : ignorez un id déjà traité (un envoi peut être répété).
-  res.status(200).end();                // répondez vite (< 10 s), traitez ensuite
-});`;
-
-const VERIFY_PHP = `<?php // PHP
-$payload = file_get_contents('php://input');
-parse_str(str_replace(',', '&', $_SERVER['HTTP_STOCKILY_SIGNATURE'] ?? ''), $sig);
-$expected = hash_hmac('sha256', $sig['t'] . '.' . $payload, getenv('STOCKILY_WEBHOOK_SECRET'));
-if (!hash_equals($expected, $sig['v1'] ?? '') || abs(time() - (int) $sig['t']) > 300) {
-  http_response_code(400); exit;
-}
-$event = json_decode($payload, true);
-http_response_code(200);`;
-
-function WebhookDocs() {
-  const [lang, setLang] = useState<'node' | 'php'>('node');
+function WebhookDocs({ docs }: { docs: DeveloperDocs['webhooks'] }) {
+  const [lang, setLang] = useState(0);
+  const sample = docs.samples[lang] ?? docs.samples[0];
   return (
     <details className="dev-wh-docs">
       <summary>Comment recevoir et vérifier les webhooks</summary>
       <div className="dev-doc-grid">
-        <div>
-          <h4>Requête</h4>
-          <p>
-            <code>POST</code> JSON vers votre URL, avec les en-têtes <code>Stockily-Event</code>, <code>Stockily-Delivery</code> et{' '}
-            <code>Stockily-Signature</code>. Corps : <code>{'{ id, type, createdAt, organizationId, data }'}</code> ; <code>data</code> a le même format que{' '}
-            <code>GET /v1/orders/:id</code>, <code>/v1/deliveries/:id</code> ou <code>/v1/invoices/:id</code>.
-          </p>
-        </div>
-        <div>
-          <h4>Signature</h4>
-          <p>
-            <code>t=&lt;horodatage&gt;,v1=&lt;HMAC-SHA256&gt;</code> calculé avec votre secret sur <code>t + "." + corps brut</code>. Vérifiez-la toujours, et
-            refusez un horodatage de plus de 5 minutes.
-          </p>
-        </div>
-        <div>
-          <h4>Réponse et nouveaux essais</h4>
-          <p>
-            Répondez <code>2xx</code> en moins de 10 s. Sinon Stockily réessaie après 1 min, 5 min, 30 min, 2 h, 6 h, 12 h et 24 h. Après 10 événements
-            perdus de suite, le webhook est désactivé et vous êtes prévenu par e-mail.
-          </p>
-        </div>
-        <div>
-          <h4>Sécurité</h4>
-          <p>
-            HTTPS public uniquement (pas d’adresse interne), aucune redirection suivie. Vous ne recevez que ce que votre rôle permet de voir, sur vos sites. Un
-            même événement peut arriver deux fois : dédupliquez sur <code>id</code>.
-          </p>
-        </div>
+        {docs.sections.map((s) => (
+          <div key={s.title}>
+            <h4>{s.title}</h4>
+            <p>
+              <RichText text={s.text} />
+            </p>
+          </div>
+        ))}
       </div>
-      <div className="dev-switch" role="tablist" aria-label="Langage de l’exemple">
-        <button type="button" role="tab" aria-selected={lang === 'node'} className={lang === 'node' ? 'is-on' : ''} onClick={() => setLang('node')}>
-          Node.js
-        </button>
-        <button type="button" role="tab" aria-selected={lang === 'php'} className={lang === 'php' ? 'is-on' : ''} onClick={() => setLang('php')}>
-          PHP
-        </button>
+      <div className="dev-wh-docs-foot">
+        <div className="dev-switch" role="tablist" aria-label="Langage de l’exemple">
+          {docs.samples.map((s, i) => (
+            <button key={s.label} type="button" role="tab" aria-selected={lang === i} className={lang === i ? 'is-on' : ''} onClick={() => setLang(i)}>
+              {s.label}
+            </button>
+          ))}
+        </div>
+        <DownloadDocsButton />
       </div>
-      <pre className="dev-code">{lang === 'node' ? VERIFY_NODE : VERIFY_PHP}</pre>
+      {sample && <pre className="dev-code">{sample.code}</pre>}
     </details>
   );
 }

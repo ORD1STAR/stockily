@@ -12,6 +12,8 @@ import { DeveloperKeysController } from './developer.controller';
 import { IdempotencyInterceptor } from './idempotency.interceptor';
 import { PublicApiController } from './v1/public-api.controller';
 import { PublicApiService } from './v1/public-api.service';
+import { DeveloperDocsController } from './docs/developer-docs.controller';
+import { DeveloperDocsPdfService } from './docs/developer-docs-pdf.service';
 import { WebhooksController } from './webhooks/webhooks.controller';
 import { WebhooksService } from './webhooks/webhooks.service';
 
@@ -21,8 +23,8 @@ import { WebhooksService } from './webhooks/webhooks.service';
 // never loaded on a desktop device.
 @Module({
   imports: [AdminModule, TenancyModule, AuditModule, SalesModule, TradeModule, InvoicingModule],
-  controllers: [DeveloperKeysController, WebhooksController, PublicApiController],
-  providers: [ApiKeysService, ApiKeyGuard, IdempotencyInterceptor, PublicApiService, WebhooksService],
+  controllers: [DeveloperKeysController, DeveloperDocsController, WebhooksController, PublicApiController],
+  providers: [ApiKeysService, ApiKeyGuard, IdempotencyInterceptor, PublicApiService, WebhooksService, DeveloperDocsPdfService],
 })
 export class DeveloperModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

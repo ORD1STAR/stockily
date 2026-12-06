@@ -1539,3 +1539,36 @@ export const webhooksApi = {
   retry: (token: string, deliveryId: string) =>
     authedRequest<WebhookDeliveryView>(`/developer/webhooks/deliveries/${encodeURIComponent(deliveryId)}/retry`, token, { method: 'POST' }),
 };
+
+export interface DeveloperDocSection {
+  title: string;
+  /** `backticks` = code, {{BASE}} = API base URL. */
+  text: string;
+}
+
+export interface DeveloperDocEndpoint {
+  method: 'GET' | 'POST' | 'DELETE';
+  path: string;
+  scope: string;
+  desc: string;
+  params?: string;
+  body?: string;
+}
+
+export interface DeveloperDocs {
+  version: string;
+  general: DeveloperDocSection[];
+  examples: string[];
+  scopes: { key: string; group: string; label: string }[];
+  endpoints: { group: string; items: DeveloperDocEndpoint[] }[];
+  webhooks: { intro: string; sections: DeveloperDocSection[]; events: { key: string; group: string; label: string }[]; samples: { label: string; code: string }[] };
+}
+
+export const developerDocsApi = {
+  get: (token: string) => authedRequest<DeveloperDocs>('/developer/docs', token),
+  pdf: async (token: string): Promise<Blob> => {
+    const res = await fetch(`${API_BASE}/developer/docs/pdf`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => undefined));
+    return res.blob();
+  },
+};

@@ -131,6 +131,29 @@ describe('Developer API (keys + /api/v1) e2e', () => {
     });
   });
 
+  describe('documentation', () => {
+    it('serves the docs as JSON and as a PDF, to a session only', async () => {
+      await api().get('/api/developer/docs').expect(401);
+      await api().get('/api/developer/docs/pdf').expect(401);
+      const json = await api().get('/api/developer/docs').set(as(ownerToken)).expect(200);
+      expect(json.body.endpoints.flatMap((g: { items: { path: string }[] }) => g.items.map((i) => i.path))).toEqual(expect.arrayContaining(['/products', '/orders/{id}/deliver']));
+      expect(json.body.webhooks.events.map((e: { key: string }) => e.key)).toContain('order.created');
+      const pdf = await api()
+        .get('/api/developer/docs/pdf')
+        .set(as(ownerToken))
+        .buffer(true)
+        .parse((res, cb) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => cb(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(pdf.headers['content-type']).toBe('application/pdf');
+      expect(pdf.headers['content-disposition']).toBe('attachment; filename="stockily-api-v1.pdf"');
+      expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+    });
+  });
+
   // ───────────────────────── authentication ─────────────────────────
 
   describe('authentication', () => {

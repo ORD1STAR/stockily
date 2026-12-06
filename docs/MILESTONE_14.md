@@ -127,6 +127,19 @@ server when something changes, instead of the integration polling `/v1`.
 - Single-instance design: with several API instances, the worker would still be
   correct (the lease), but the in-memory rate limiters would not.
 
+## Documentation (page + PDF)
+
+The documentation content lives in one place, `developer/docs/api-docs.ts`
+(principles, examples, scopes, endpoints, webhook events and verification
+samples). `GET /developer/docs` serves it as JSON and the Développeurs tab renders
+it (`backticks` = code, `{{BASE}}` = the browser's own API address).
+`GET /developer/docs/pdf` renders the same content with pdfkit
+(`developer-docs-pdf.service.ts`, A4, page numbers, base URL from
+`PUBLIC_APP_URL`) as `stockily-api-v1.pdf`: "Télécharger en PDF" buttons in the
+API documentation card and the webhook help. Both routes need a session (JWT).
+Editing an endpoint's doc = editing `api-docs.ts` only; the page and the PDF
+follow.
+
 ## Deploy
 
 1. Migrations `20261206120000_developer_api_keys` and `20261206150000_webhooks`
@@ -151,7 +164,7 @@ server when something changes, instead of the integration polling `/v1`.
   with backoff then success (same event id), auto-disable after 10 failures,
   stock-only sub-user and another org receive nothing, SSRF rules with the
   test flag off (including `127.1`, `0x7f000001`, `[::ffff:7f00:1]`, metadata IP).
-- API: 24 suites / 198 tests green. Pre-existing, unchanged: web `app.spec`
+- API: 24 suites / 199 tests green (incl. docs JSON + PDF, session-only). Pre-existing, unchanged: web `app.spec`
   home-page heading test, 4 web ESLint rule-definition errors, 1 API lint error
   in `mail.templates.ts` (`money`), the e2e-spec `import()` typecheck quirk.
 - Chromium (desktop 1360 + phone 390) on a local build, webhooks: create (wrong

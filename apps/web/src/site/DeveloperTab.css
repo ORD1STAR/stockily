@@ -529,3 +529,21 @@
     flex-direction: column;
   }
 }
+
+.dev-wh-docs-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+.dev-wh-docs-foot .dev-switch {
+  margin: 0;
+}
+
+/* card heads with a title + action button: wrap on narrow screens */
+.dev .acct-card-head {
+  flex-wrap: wrap;
+  gap: 10px;
+}
