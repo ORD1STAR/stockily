@@ -14,6 +14,6 @@ import { TradeService } from './trade.service';
   imports: [TenancyModule, AuditModule, StockModule, InvoicingModule, SharedPdfModule],
   controllers: [TradeController],
   providers: [TradeService, TradePrintService],
-  exports: [TradeService],
+  exports: [TradeService, TradePrintService],
 })
 export class TradeModule {}

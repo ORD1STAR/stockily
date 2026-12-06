@@ -32,6 +32,7 @@ import { LocalModule } from '../local/local.module';
 import { AdminModule } from '../admin/admin.module';
 import { BillingModule } from '../modules/billing/billing.module';
 import { SuggestionsModule } from '../modules/suggestions/suggestions.module';
+import { DeveloperModule } from '../modules/developer/developer.module';
 import { MailModule } from '../modules/mail/mail.module';
 import { ReleasesModule } from '../modules/releases/releases.module';
 import { isLocalMode } from '../local/local-env';
@@ -81,7 +82,7 @@ import { TenantContextMiddleware } from '../modules/tenancy/middleware/tenant-co
     ...(isLocalMode() ? [LocalModule] : []),
     // Server only: the cross-tenant platform-admin console. Never loaded on
     // a device, so a shop PC can't reach admin endpoints or the superuser DB.
-    ...(isLocalMode() ? [] : [AdminModule, BillingModule, SuggestionsModule, ReleasesModule]),
+    ...(isLocalMode() ? [] : [AdminModule, BillingModule, SuggestionsModule, ReleasesModule, DeveloperModule]),
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

@@ -18,6 +18,9 @@ const EXCLUDED = new Set([
   'ModulePrice',
   'PlatformPayment',
   'FeatureSuggestion',
+  // Developer API keys are server-only credentials: never on a device.
+  'ApiKey',
+  'ApiIdempotencyKey',
 ]);
 
 export interface SnapshotModel {

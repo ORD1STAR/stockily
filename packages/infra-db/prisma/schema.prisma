@@ -67,6 +67,7 @@ model Organization {
   sites         Site[]
   users         User[]
   roles         Role[]
+  apiKeys       ApiKey[]
   entitlements  OrganizationModuleEntitlement[]
   products      Product[]
   productCategories ProductCategory[]
@@ -201,6 +202,7 @@ model User {
   userRoles      UserRole[]
   refreshTokens  RefreshToken[]
   authChallenges AuthChallenge[]
+  apiKeys        ApiKey[]
 
   @@index([orgId])
   @@map("users")
@@ -1506,4 +1508,60 @@ model FeatureSuggestion {
 
   @@index([status, createdAt])
   @@map("feature_suggestions")
+}
+
+// Developer API keys (Espace client > Développeurs). A key acts on behalf of
+// the user who created it: every request is checked against the key's own
+// scopes AND that user's current roles (and the org's modules), so a key can
+// never do more than its owner. Only a SHA-256 hash of the secret is stored;
+// the secret itself is shown once at creation. Platform table, RLS deny-all:
+// only the superuser client reads it (the key is resolved before the tenant
+// is known).
+model ApiKey {
+  id          String    @id @default(uuid())
+  orgId       String
+  userId      String
+  name        String
+  // First characters of the secret ("stk_live_AbC1234"), for recognising a key in lists and logs.
+  prefix      String
+  lastFour    String
+  keyHash     String    @unique
+  // Scope keys (see apps/api/src/modules/developer/api-scopes.ts); ["*"] = every scope.
+  scopes      String[]
+  // Optional allowlist of client IPs / CIDR ranges. Empty = any address.
+  allowedIps  String[]  @default([])
+  expiresAt   DateTime?
+  lastUsedAt  DateTime?
+  lastUsedIp  String?
+  revokedAt   DateTime?
+  revokedById String?
+  createdAt   DateTime  @default(now())
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  idempotencyKeys ApiIdempotencyKey[]
+
+  @@index([orgId])
+  @@index([userId])
+  @@map("api_keys")
+}
+
+// Idempotency-Key replay store for the developer API's POST requests: the
+// same key + same request within 24 h returns the first response instead of
+// creating a second order. Platform table, RLS deny-all.
+model ApiIdempotencyKey {
+  id          String   @id @default(uuid())
+  apiKeyId    String
+  key         String
+  requestHash String
+  // Null while the first request is still running.
+  statusCode  Int?
+  response    Json?
+  createdAt   DateTime @default(now())
+
+  apiKey ApiKey @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+
+  @@unique([apiKeyId, key])
+  @@index([createdAt])
+  @@map("api_idempotency_keys")
 }

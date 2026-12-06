@@ -13,6 +13,12 @@ async function bootstrap() {
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix, { exclude: ['health'] });
   app.use(helmet());
+  // Behind the host's nginx (loopback / docker bridge) the socket address is
+  // the proxy's: trust X-Forwarded-For from private/loopback peers only, so
+  // req.ip is the real client (per-IP throttling, API key IP allowlists).
+  // Express takes the right-most untrusted hop, so a client can't spoof it
+  // by sending its own X-Forwarded-For. The API port is bound to 127.0.0.1.
+  if (!isLocalMode()) app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
   // CORS_ORIGIN: comma-separated allowlist (e.g. "https://app.stockily.dz").
   // Wide-open enableCors() was fine for local dev only — a real deployment

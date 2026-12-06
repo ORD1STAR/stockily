@@ -88,7 +88,8 @@ export class AuditInterceptor implements NestInterceptor {
               entityType: meta.entityType,
               entityId,
               action: meta.action,
-              diff: sanitize(req.body) as Prisma.InputJsonValue,
+              // A developer API call is logged under the key's owner, with the key itself recorded too.
+              diff: sanitize(req.apiKey ? { ...(req.body ?? {}), _via: { apiKeyId: req.apiKey.id, apiKeyPrefix: req.apiKey.prefix } } : req.body) as Prisma.InputJsonValue,
             },
           }),
         )

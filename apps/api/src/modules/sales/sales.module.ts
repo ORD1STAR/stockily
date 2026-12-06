@@ -20,5 +20,6 @@ import { SalesService } from './sales.service';
   imports: [TenancyModule, AuditModule, StockModule, InvoicingModule, SharedPdfModule],
   controllers: [SalesController],
   providers: [SalesService],
+  exports: [SalesService],
 })
 export class SalesModule {}

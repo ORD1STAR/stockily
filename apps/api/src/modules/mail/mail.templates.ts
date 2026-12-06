@@ -133,3 +133,34 @@ export function otpMail(p: { code: string; purpose: 'verify_email' | 'login'; mi
     ),
   };
 }
+
+/** Security notice: a developer API key was created on the account (never contains the key itself). */
+export function apiKeyCreatedMail(p: { keyName: string; display: string; scopes: string[]; expiresAt: Date | null; ip: string | null }): MailContent {
+  const url = `${appUrl()}/compte?tab=developers`;
+  const when = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Algiers' }).format(new Date());
+  const expires = p.expiresAt ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Africa/Algiers' }).format(p.expiresAt) : 'jamais';
+  const rights = p.scopes.includes('*') ? 'toutes les permissions' : p.scopes.join(', ');
+  return {
+    subject: 'Nouvelle clé API créée sur votre compte Stockily',
+    text: [
+      'Bonjour,',
+      '',
+      `Une clé API « ${p.keyName} » (${p.display}) vient d’être créée sur votre compte, le ${when}${p.ip ? ` depuis l’adresse ${p.ip}` : ''}.`,
+      `Permissions : ${rights}.`,
+      `Expiration : ${expires}.`,
+      '',
+      'Si vous n’êtes pas à l’origine de cette clé, révoquez-la immédiatement et changez votre mot de passe :',
+      url,
+      '',
+      'L’équipe Stockily',
+    ].join('\n'),
+    html: layout(
+      'Nouvelle clé API',
+      `<p>Bonjour,</p>
+<p>Une clé API <b>${esc(p.keyName)}</b> (<code>${esc(p.display)}</code>) vient d’être créée sur votre compte, le ${esc(when)}${p.ip ? ` depuis l’adresse <b>${esc(p.ip)}</b>` : ''}.</p>
+<p>Permissions : ${esc(rights)}.<br/>Expiration : ${esc(expires)}.</p>
+<p style="color:#b42318">Si vous n’êtes pas à l’origine de cette clé, révoquez-la immédiatement et changez votre mot de passe.</p>`,
+      { label: 'Gérer mes clés API', url },
+    ),
+  };
+}
